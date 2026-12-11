@@ -145,3 +145,77 @@ def evaluate_text(expression, values):
     except (ValueError, TypeError) as error:
         return False, str(error)
     return True, format_result(value)
+
+
+# ----- Step-by-step working -----
+SYMBOLS = {
+    ast.Add: "+",
+    ast.Sub: "-",
+    ast.Mult: "*",
+    ast.Div: "/",
+    ast.FloorDiv: "//",
+    ast.Mod: "%",
+    ast.Pow: "**",
+}
+
+
+def _show(value):
+    """Short, readable number for a step line."""
+    if isinstance(value, float) and not value.is_integer():
+        return f"{value:.4f}".rstrip("0")
+    if isinstance(value, float):
+        return str(int(value))
+    return str(value)
+
+
+def working_steps(expression, values):
+    """List the arithmetic steps in the order Python works them out.
+
+    Example: "2 + 3 * 4" gives ["3 * 4 = 12", "2 + 12 = 14"].
+    Only call this after evaluate_text has succeeded for the same equation.
+    """
+    tree = ast.parse(expression.strip(), mode="eval").body
+    steps = []
+
+    def walk(node):
+        if isinstance(node, ast.BinOp) and type(node.op) in BINARY_OPS:
+            walk(node.left)
+            walk(node.right)
+            left = evaluate(node.left, values)
+            right = evaluate(node.right, values)
+            result = BINARY_OPS[type(node.op)](left, right)
+            steps.append(f"{_show(left)} {SYMBOLS[type(node.op)]} {_show(right)} = {_show(result)}")
+
+    walk(tree)
+    return steps
+
+
+# ----- Quiz helpers -----
+QUIZ_BANK = [
+    "X + Y * Z",
+    "(X + Y) * Z",
+    "X * Y - Z",
+    "(X - Y) * Z",
+    "X ** 2 + Y",
+    "X - Y * Z",
+    "(X + Y) // Z",
+    "X % Y * Z",
+    "X // Y + Z",
+    "X * Y + Z * X",
+]
+
+
+def make_quiz_question(rng):
+    """Pick a random equation and random numbers from 1 to 12 for X, Y and Z."""
+    expression = rng.choice(QUIZ_BANK)
+    values = {"X": rng.randint(1, 12), "Y": rng.randint(1, 12), "Z": rng.randint(1, 12)}
+    return expression, values
+
+
+def correct_answer(expression, values):
+    return evaluate(ast.parse(expression, mode="eval"), values)
+
+
+def answers_match(guess, correct):
+    """Two decimal places, the same way answers are shown."""
+    return round(float(guess), 2) == round(float(correct), 2)

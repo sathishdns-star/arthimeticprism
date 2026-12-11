@@ -87,3 +87,44 @@ def test_every_preset_equation_works():
         for expr in equations:
             ok, text = evaluate_text(expr, V)
             assert ok, f"{topic}: {expr} -> {text}"
+
+
+from engine import (  # noqa: E402
+    QUIZ_BANK,
+    answers_match,
+    correct_answer,
+    make_quiz_question,
+    working_steps,
+)
+import random  # noqa: E402
+
+
+def test_steps_follow_order_of_operations():
+    assert working_steps("2 + 3 * 4", {}) == ["3 * 4 = 12", "2 + 12 = 14"]
+
+
+def test_steps_brackets_first():
+    assert working_steps("(2 + 3) * 4", {}) == ["2 + 3 = 5", "5 * 4 = 20"]
+
+
+def test_steps_use_xyz_values():
+    assert working_steps("(X + Y) * Z", V) == ["5 + 7 = 12", "12 * 3 = 36"]
+
+
+def test_steps_empty_for_comparisons():
+    assert working_steps("X > Y and Z != 0", V) == []
+
+
+def test_quiz_answers_match_to_two_decimals():
+    assert answers_match(0.71, 5 / 7)
+    assert not answers_match(0.7, 5 / 7)
+    assert answers_match(12, 12.0)
+
+
+def test_quiz_bank_questions_are_safe_and_numeric():
+    rng = random.Random(1)
+    for _ in range(200):
+        expression, values = make_quiz_question(rng)
+        assert expression in QUIZ_BANK
+        assert all(1 <= values[k] <= 12 for k in "XYZ")
+        assert isinstance(correct_answer(expression, values), (int, float))
